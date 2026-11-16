@@ -35,6 +35,7 @@ COMMON_SOURCES := \
 	src/renderer/native_mesh.c
 
 MATH_SOURCES := \
+	src/math/clip_triangle.c \
 	src/math/clip_bounds.c \
 	src/math/clip_bounds_affine.c \
 	src/math/fog_scalar.c \
@@ -351,7 +352,17 @@ test-fog: $(BUILD_HOST)/n64psp_fog_tests
 test-tnl: $(BUILD_HOST)/n64psp_tnl_tests
 	./$(BUILD_HOST)/n64psp_tnl_tests
 
-test: test-runtime test-math test-lighting test-fog test-tnl test-display test-native-mesh test-link-layout
+test: test-runtime test-math test-lighting test-fog test-tnl test-display test-native-mesh test-link-layout test-clip
+
+$(BUILD_HOST)/n64psp_clip_tests: $(BUILD_HOST)/tests/test_clip.o $(BUILD_HOST)/libn64psp_math.a
+	$(HOST_CC) -o $@ $^ $(HOST_LDLIBS)
+
+test-clip: $(BUILD_HOST)/n64psp_clip_tests
+	./$(BUILD_HOST)/n64psp_clip_tests
+
+.PHONY: test-clip
+
+$(BUILD_PSP)/src/math/clip_triangle.o $(BUILD_HOST)/src/math/clip_triangle.o $(BUILD_HOST)/tests/test_clip.o $(BUILD_PSP)/examples/psp_smoke/math_smoke.o: include/n64psp/clip.h
 
 test-display: $(BUILD_HOST)/n64psp_display_tests
 	./$(BUILD_HOST)/n64psp_display_tests

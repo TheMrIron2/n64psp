@@ -1,5 +1,17 @@
 # Compatibility
 
+`n64psp/clip.h` provides scalar homogeneous triangle clipping against all six
+planes of `-W <= X,Y,Z <= W`. `n64psp_clip_triangle` writes a convex polygon in
+the input winding order, with at most `N64PSP_CLIP_MAX_VERTICES` vertices.
+Each result carries weights for interpolating original positions and attributes
+before perspective division. Input and output may overlap because clipping uses
+local storage. Null pointers, nonfinite inputs or clipping arithmetic, and fully clipped
+triangles return zero. Plane boundaries are inclusive; callers must handle any
+degenerate zero-W results before division. The routine allocates no heap storage.
+Host tests cover all planes, camera crossings, a viewport-enclosing triangle,
+attribute reconstruction and bounded output. PSP smoke coverage is compiled;
+no PSP execution or timing result is claimed.
+
 `n64psp_aabb_inside_clip` proves all eight inflated box corners inside one clip
 volume with an affine modelview. It uses separate modelview/projection transforms
 in the existing scalar arithmetic order, requires finite W greater than

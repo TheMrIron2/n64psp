@@ -8,6 +8,7 @@
 #include "n64psp/math.h"
 #include "n64psp/runtime.h"
 #include "n64psp/tnl.h"
+#include "n64psp/clip.h"
 
 #include <pspdebug.h>
 #include <stdint.h>
@@ -2478,6 +2479,25 @@ static int run_math_benchmark(void) {
 #endif
 
 int n64psp_psp_math_smoke(void) {
+    {
+        n64psp_vec4f input[3] = { { -20, -20, 0, 1 }, { 20, -20, 0, 1 }, { 0, 20, 0, 1 } };
+        n64psp_clip_vertex clipped[N64PSP_CLIP_MAX_VERTICES];
+        size_t count = n64psp_clip_triangle(clipped, input);
+        size_t i;
+
+        if (count != 4) {
+            pspDebugScreenPrintf("triangle clipping failed\n");
+            return 1;
+        }
+        for (i = 0; i < count; i++) {
+            if (!(clipped[i].clip.w > 0) || clipped[i].clip.x < -1.001f || clipped[i].clip.x > 1.001f ||
+                clipped[i].clip.y < -1.001f || clipped[i].clip.y > 1.001f) {
+                pspDebugScreenPrintf("triangle clipping bounds failed\n");
+                return 1;
+            }
+        }
+        pspDebugScreenPrintf("triangle clipping passed\n");
+    }
     if (run_sincos_correctness() != 0) {
         return 1;
     }
