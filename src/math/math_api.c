@@ -1,4 +1,5 @@
 #include <n64psp/math.h>
+#include <stdint.h>
 
 #include "math_internal.h"
 
@@ -36,6 +37,27 @@ void n64psp_mat4f_mul(
 #else
     n64psp_mat4f_mul_scalar(out, a, b);
 #endif
+}
+
+#if defined(__PSP__) && N64PSP_USE_VFPU
+void n64psp_mat4f_lerp_vfpu(float out[4][4], const float previous[4][4], const float current[4][4], float alpha);
+#endif
+
+void __attribute__((section(".text.n64psp_mat4f_lerp"))) n64psp_mat4f_lerp(
+    float out[4][4], const float previous[4][4], const float current[4][4], float alpha
+) {
+    unsigned column, row;
+#if defined(__PSP__) && N64PSP_USE_VFPU
+    if ((((uintptr_t)out | (uintptr_t)previous | (uintptr_t)current) & 15u) == 0u) {
+        n64psp_mat4f_lerp_vfpu(out, previous, current, alpha);
+        return;
+    }
+#endif
+    for (column = 0; column < 4; column++) {
+        for (row = 0; row < 4; row++) {
+            out[column][row] = previous[column][row] + (current[column][row] - previous[column][row]) * alpha;
+        }
+    }
 }
 
 // matrix must not overlap out or vector

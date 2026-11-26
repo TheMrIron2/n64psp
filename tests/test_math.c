@@ -1082,6 +1082,46 @@ static int test_batch_count_coverage(void) {
     return 0;
 }
 
+static int test_clip_bounds_sides(void) {
+    const float bounds[2][3] = {{-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f}};
+    n64psp_mat4f model = {.m={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}}};
+    n64psp_mat4f projection = model;
+
+    model.m[3][0] = 1.0f;
+    CHECK(!n64psp_aabb_inside_clip_affine(bounds, &model, &projection, 0, 0.001f, 0.0005f));
+    CHECK(n64psp_aabb_inside_clip_affine_sides(bounds, &model, &projection, 0, 0.001f, 0.0005f, 4));
+    CHECK(!n64psp_aabb_inside_clip_affine_sides(bounds, &model, &projection, 0, 0.001f, 0.0005f, INFINITY));
+    model.m[3][0] = 4.0f;
+    CHECK(!n64psp_aabb_inside_clip_affine_sides(bounds, &model, &projection, 0, 0.001f, 0.0005f, 4));
+    model.m[3][0] = 0.0f;
+    model.m[3][1] = -1.0f;
+    CHECK(n64psp_aabb_inside_clip_affine_sides(bounds, &model, &projection, 0, 0.001f, 0.0005f, 4));
+    model.m[3][2] = -1.0f;
+    CHECK(!n64psp_aabb_inside_clip_affine_sides(bounds, &model, &projection, 0, 0.001f, 0.0005f, 4));
+    model.m[3][2] = 1.0f;
+    CHECK(!n64psp_aabb_inside_clip_affine_sides(bounds, &model, &projection, 0, 0.001f, 0.0005f, 4));
+    model.m[3][2] = 0.0f;
+    projection.m[3][3] = 0.0f;
+    CHECK(!n64psp_aabb_inside_clip_affine_sides(bounds, &model, &projection, 0, 0.001f, 0.0005f, 4));
+    return 0;
+}
+
+static int test_matrix_lerp(void) {
+    n64psp_mat4f first, second, expected;
+    unsigned row, column;
+    for (column = 0; column < 4; column++) {
+        for (row = 0; row < 4; row++) {
+            float value = (float)(4 * column + row);
+            first.m[column][row] = -value;
+            second.m[column][row] = value * 3.0f;
+            expected.m[column][row] = value;
+        }
+    }
+    n64psp_mat4f_lerp(first.m, (const float (*)[4])first.m, (const float (*)[4])second.m, 0.5f);
+    CHECK(memcmp(first.m, expected.m, sizeof(first.m)) == 0);
+    return 0;
+}
+
 static int test_clip_bounds(void) {
     const float bounds[2][3] = {{-1,-1,-1},{1,1,1}};
     n64psp_mat4f model = {.m={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}}};
@@ -1205,6 +1245,8 @@ static int test_affine_clip_bounds_random(void) {
 
 int main(void) {
     CHECK(!test_clip_bounds());
+    CHECK(!test_clip_bounds_sides());
+    CHECK(!test_matrix_lerp());
     CHECK(test_affine_clip_bounds_random() == 0);
     CHECK(test_layout_and_alignment() == 0);
     CHECK(test_sincosf() == 0);

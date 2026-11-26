@@ -73,6 +73,9 @@ void n64psp_mat4f_mul(
     const n64psp_mat4f* b
 );
 
+// Interpolate sixteen floats with exact input aliasing and a scalar fallback for unaligned matrices
+void n64psp_mat4f_lerp(float out[4][4], const float previous[4][4], const float current[4][4], float alpha);
+
 void n64psp_mat4f_transform_vec4(
     n64psp_vec4f* out,
     const n64psp_mat4f* matrix,
@@ -87,6 +90,10 @@ int n64psp_aabb_inside_clip(const float bounds[2][3], const n64psp_mat4f* modelv
 int n64psp_aabb_inside_clip_affine(const float bounds[2][3], const n64psp_mat4f* modelview,
                                    const n64psp_mat4f* projection, float inflation,
                                    float minimum_w, float relative_margin);
+// The side extent scales the X and Y clip planes and preserves the W and Z checks
+int n64psp_aabb_inside_clip_affine_sides(const float bounds[2][3], const n64psp_mat4f* modelview,
+                                        const n64psp_mat4f* projection, float inflation,
+                                        float minimum_w, float relative_margin, float side_extent);
 
 /*
  * Transforms each input vector independently through two matrices:

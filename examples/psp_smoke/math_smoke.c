@@ -2478,6 +2478,32 @@ static int run_math_benchmark(void) {
 
 #endif
 
+static int run_matrix_lerp_correctness(void) {
+    n64psp_mat4f previous, current, output;
+    struct N64PSP_ALIGN16 {
+        float pad;
+        float m[4][4];
+    } unaligned;
+    unsigned column, row;
+    const float alpha = 0.33333334f;
+
+    for (column = 0; column < 4; column++) {
+        for (row = 0; row < 4; row++) {
+            float value = (float)(4 * column + row);
+            previous.m[column][row] = value * -0.73f;
+            current.m[column][row] = value * 3.91f - 11.5f;
+        }
+    }
+    n64psp_mat4f_lerp(unaligned.m, previous.m, current.m, alpha);
+    n64psp_mat4f_lerp(output.m, previous.m, current.m, alpha);
+    n64psp_mat4f_lerp(current.m, previous.m, current.m, alpha);
+    if (memcmp(output.m, unaligned.m, sizeof(output.m)) || memcmp(output.m, current.m, sizeof(output.m))) {
+        pspDebugScreenPrintf("matrix lerp mismatch\n");
+        return 1;
+    }
+    return 0;
+}
+
 int n64psp_psp_math_smoke(void) {
     {
         n64psp_vec4f input[3] = { { -20, -20, 0, 1 }, { 20, -20, 0, 1 }, { 0, 20, 0, 1 } };
@@ -2498,6 +2524,11 @@ int n64psp_psp_math_smoke(void) {
         }
         pspDebugScreenPrintf("triangle clipping passed\n");
     }
+
+    if (run_matrix_lerp_correctness() != 0) {
+        return 1;
+    }
+
     if (run_sincos_correctness() != 0) {
         return 1;
     }

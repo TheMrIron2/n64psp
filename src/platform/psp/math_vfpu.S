@@ -251,4 +251,40 @@ n64psp_mat4f_transform_vec4_chain2_batch_vfpu_baseline:
     .size n64psp_mat4f_transform_vec4_chain2_batch_vfpu_baseline, \
         .-n64psp_mat4f_transform_vec4_chain2_batch_vfpu_baseline
 
+    .section .text.n64psp_mat4f_lerp_vfpu,"ax",@progbits
+    .align 2
+    .global n64psp_mat4f_lerp_vfpu
+    .type n64psp_mat4f_lerp_vfpu, @function
+n64psp_mat4f_lerp_vfpu:
+    mfc1        $a3, $f12
+    mtv         $a3, S200
+    lv.q        C000, 0($a1)
+    lv.q        C010, 16($a1)
+    lv.q        C020, 32($a1)
+    lv.q        C030, 48($a1)
+    lv.q        C100, 0($a2)
+    lv.q        C110, 16($a2)
+    lv.q        C120, 32($a2)
+    lv.q        C130, 48($a2)
+
+    vsub.q      C100, C100, C000
+    vsub.q      C110, C110, C010
+    vsub.q      C120, C120, C020
+    vsub.q      C130, C130, C030
+    vscl.q      C100, C100, S200
+    vscl.q      C110, C110, S200
+    vscl.q      C120, C120, S200
+    vscl.q      C130, C130, S200
+    vadd.q      C100, C000, C100
+    vadd.q      C110, C010, C110
+    vadd.q      C120, C020, C120
+    vadd.q      C130, C030, C130
+
+    sv.q        C100, 0($a0)
+    sv.q        C110, 16($a0)
+    sv.q        C120, 32($a0)
+    jr          $ra
+    sv.q        C130, 48($a0)
+
+    .size n64psp_mat4f_lerp_vfpu, .-n64psp_mat4f_lerp_vfpu
     .set pop

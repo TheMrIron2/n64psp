@@ -122,3 +122,10 @@ The portable `scripts/link_layout.py` tool generates reserved PSP text slots
 from an application-owned JSON plan and checks linked function addresses and
 sizes with `psp-nm`. Slot overflow or changed pinned functions fail the build.
 Application profiling and placement policy remain outside n64psp.
+
+`n64psp_aabb_inside_clip_affine_sides` accepts an explicit horizontal and
+vertical extent factor while preserving positive W and the near and far planes.
+`n64psp_mat4f_lerp` blends the sixteen column-major floats in subtract,
+multiply, add order. It permits aliasing either whole input. Aligned PSP
+matrices use VFPU on a VFPU-enabled thread, and other matrices use scalar
+arithmetic.
