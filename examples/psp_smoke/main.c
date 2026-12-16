@@ -135,7 +135,7 @@ static int run_psp_memory_smoke(void) {
     static unsigned char src[544] __attribute__((aligned(16)));
     static unsigned char dst[544] __attribute__((aligned(16)));
     static const size_t sizes[] = {0, 1, 127, 128, 129, 159, 160, 161, 288, 511};
-    static const size_t offsets[][2] = {{0, 0}, {1, 0}, {0, 3}, {5, 7}};
+    static const size_t offsets[][2] = {{0, 0}, {1, 1}, {1, 0}, {0, 3}, {5, 7}, {0, 4}, {12, 4}};
     size_t i;
     size_t j;
     size_t k;
