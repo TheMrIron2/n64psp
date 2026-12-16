@@ -22,6 +22,26 @@ typedef struct n64psp_snorm8x4 {
     int8_t w;
 } n64psp_snorm8x4;
 
+typedef struct N64PSP_ALIGN16 n64psp_lit_stream_src {
+    float u;
+    float v;
+    float x;
+    float y;
+    float nx;
+    float ny;
+    float nz;
+    float z;
+} n64psp_lit_stream_src;
+
+typedef struct n64psp_lit_stream_dst {
+    float u;
+    float v;
+    uint32_t color;
+    float x;
+    float y;
+    float z;
+} n64psp_lit_stream_dst;
+
 /*
  * Batched directional lighting for signed-byte XYZ normals.
  *
@@ -61,6 +81,18 @@ void n64psp_directional_light_snorm8_batch(
     const n64psp_snorm8x4* normals,
     const n64psp_directional_lightf* lights,
     const n64psp_vec4f* ambient,
+    size_t light_count,
+    size_t count
+);
+
+// Light pre-normalized model-space vertices and emit packed stream vertices
+void n64psp_modelspace_light_stream_opaque(
+    n64psp_lit_stream_dst* dst,
+    const n64psp_lit_stream_src* src,
+    const n64psp_directional_lightf* model_lights,
+    const n64psp_vec4f* ambient,
+    const uint8_t* transfer_lut,
+    uint32_t alpha_or_mask,
     size_t light_count,
     size_t count
 );

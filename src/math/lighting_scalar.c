@@ -67,3 +67,57 @@ void n64psp_directional_light_snorm8_batch_scalar(
         output_rgb[index].w = 0.0f;
     }
 }
+
+static uint32_t n64psp_remap_channel(float value, const uint8_t* lut) {
+    if (value <= 0.0f) {
+        return lut[0];
+    }
+    if (value >= 255.0f) {
+        return lut[255];
+    }
+    return lut[(uint32_t)value];
+}
+
+void n64psp_modelspace_light_stream_opaque_scalar(
+    n64psp_lit_stream_dst* dst,
+    const n64psp_lit_stream_src* src,
+    const n64psp_directional_lightf* model_lights,
+    const n64psp_vec4f* ambient,
+    const uint8_t* transfer_lut,
+    uint32_t alpha_or_mask,
+    size_t light_count,
+    size_t count
+) {
+    size_t index;
+
+    if (count == 0u) {
+        return;
+    }
+
+    for (index = 0u; index < count; ++index) {
+        const n64psp_lit_stream_src* v = &src[index];
+        float r = ambient->x;
+        float g = ambient->y;
+        float b = ambient->z;
+        size_t li;
+
+        for (li = 0u; li < light_count; ++li) {
+            const n64psp_directional_lightf* light = &model_lights[li];
+            float dot = v->nx * light->direction.x + v->ny * light->direction.y + v->nz * light->direction.z;
+            if (dot > 0.0f) {
+                r += dot * light->color.x;
+                g += dot * light->color.y;
+                b += dot * light->color.z;
+            }
+        }
+        dst[index].u = v->u;
+        dst[index].v = v->v;
+        dst[index].color = n64psp_remap_channel(r, transfer_lut) |
+                           (n64psp_remap_channel(g, transfer_lut) << 8) |
+                           (n64psp_remap_channel(b, transfer_lut) << 16) |
+                           alpha_or_mask;
+        dst[index].x = v->x;
+        dst[index].y = v->y;
+        dst[index].z = v->z;
+    }
+}

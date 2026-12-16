@@ -269,6 +269,80 @@ static int run_case(
     return 0;
 }
 
+static int test_modelspace_light_stream_opaque(void) {
+    uint8_t lut[256];
+    n64psp_lit_stream_src src[5];
+    n64psp_lit_stream_dst dst[5];
+    n64psp_directional_lightf lights[2];
+    n64psp_vec4f ambient = {20.0f, 30.0f, 40.0f, 0.0f};
+    static const size_t counts[] = {0u, 1u, 2u, 3u, 5u};
+    static const size_t light_counts[] = {0u, 1u, 2u};
+    size_t i, ci, li;
+
+    CHECK(sizeof(n64psp_lit_stream_src) == 32u);
+    CHECK(sizeof(n64psp_lit_stream_dst) == 24u);
+    for (i = 0u; i < 256u; ++i) {
+        lut[i] = (uint8_t)((i * 255u + 127u) / 255u);
+    }
+    lut[20] = 25u;
+    lut[255] = 250u;
+
+    lights[0].direction = (n64psp_vec4f){1.0f, 0.0f, 0.0f, 0.0f};
+    lights[0].color = (n64psp_vec4f){200.0f, 100.0f, 50.0f, 0.0f};
+    lights[1].direction = (n64psp_vec4f){0.0f, 1.0f, 0.0f, 0.0f};
+    lights[1].color = (n64psp_vec4f){80.0f, 240.0f, 120.0f, 0.0f};
+
+    for (i = 0u; i < 5u; ++i) {
+        src[i].u = (float)i * 0.25f;
+        src[i].v = (float)i * 0.5f;
+        src[i].x = (float)i * 10.0f;
+        src[i].y = (float)i * -5.0f;
+        src[i].z = (float)i * 2.0f;
+    }
+    src[0].nx = 1.0f; src[0].ny = 0.0f; src[0].nz = 0.0f;
+    src[1].nx = -1.0f; src[1].ny = 0.0f; src[1].nz = 0.0f;
+    src[2].nx = 0.0f; src[2].ny = 1.0f; src[2].nz = 0.0f;
+    src[3].nx = 0.6f; src[3].ny = 0.8f; src[3].nz = 0.0f;
+    src[4].nx = 0.0f; src[4].ny = 0.0f; src[4].nz = 1.0f;
+
+    for (li = 0u; li < sizeof(light_counts) / sizeof(light_counts[0]); ++li) {
+        for (ci = 0u; ci < sizeof(counts) / sizeof(counts[0]); ++ci) {
+            size_t count = counts[ci];
+            size_t lcount = light_counts[li];
+            uint32_t alpha_mask = UINT32_C(0x80000000);
+            n64psp_modelspace_light_stream_opaque(dst, src, lights, &ambient, lut, alpha_mask, lcount, count);
+            for (i = 0u; i < count; ++i) {
+                float r = ambient.x, g = ambient.y, b = ambient.z;
+                size_t k;
+                for (k = 0u; k < lcount; ++k) {
+                    float dot = src[i].nx * lights[k].direction.x +
+                                src[i].ny * lights[k].direction.y +
+                                src[i].nz * lights[k].direction.z;
+                    if (dot > 0.0f) {
+                        r += lights[k].color.x * dot;
+                        g += lights[k].color.y * dot;
+                        b += lights[k].color.z * dot;
+                    }
+                }
+                if (r < 0.0f) r = 0.0f; else if (r > 255.0f) r = 255.0f;
+                if (g < 0.0f) g = 0.0f; else if (g > 255.0f) g = 255.0f;
+                if (b < 0.0f) b = 0.0f; else if (b > 255.0f) b = 255.0f;
+                uint32_t expected = (uint32_t)lut[(int)r] |
+                                    ((uint32_t)lut[(int)g] << 8) |
+                                    ((uint32_t)lut[(int)b] << 16) |
+                                    alpha_mask;
+                CHECK(dst[i].u == src[i].u);
+                CHECK(dst[i].v == src[i].v);
+                CHECK(dst[i].x == src[i].x);
+                CHECK(dst[i].y == src[i].y);
+                CHECK(dst[i].z == src[i].z);
+                CHECK(dst[i].color == expected);
+            }
+        }
+    }
+    return 0;
+}
+
 static int test_layout_and_zero_count(void) {
     CHECK(sizeof(n64psp_snorm8x4) == 4u);
     CHECK(sizeof(n64psp_directional_lightf) == 32u);
@@ -305,6 +379,7 @@ int main(void) {
     size_t light_index;
 
     CHECK(test_layout_and_zero_count() == 0);
+    CHECK(test_modelspace_light_stream_opaque() == 0);
 
     for (count_index = 0u; count_index < sizeof(counts) / sizeof(counts[0]); ++count_index) {
         for (light_index = 0u; light_index < sizeof(light_counts) / sizeof(light_counts[0]); ++light_index) {
