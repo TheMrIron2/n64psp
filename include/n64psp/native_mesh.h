@@ -54,12 +54,12 @@ int n64psp_mesh_packet_pack(n64psp_mesh_packet* packet, void* storage, size_t by
 
 enum {
     N64PSP_MESH_IMAGE = 1, N64PSP_MESH_TILE = 2, N64PSP_MESH_SIZE = 4,
-    N64PSP_MESH_MIRROR_CHANGED = 8
+    N64PSP_MESH_MIRROR_CHANGED = 8, N64PSP_MESH_LOAD_PALETTE = 16, N64PSP_MESH_TEXTURE_LUT = 32
 };
 typedef struct {
-    uint32_t image;
+    uint32_t image, palette_image;
     uint16_t width, height, uls, ult;
-    uint8_t format, size, palette, cms, cmt, mask_s, mask_t, shift_s, shift_t, flags;
+    uint8_t format, size, palette, cms, cmt, mask_s, mask_t, shift_s, shift_t, flags, texture_lut;
 } n64psp_mesh_material;
 typedef struct {
     n64psp_mesh_material material;

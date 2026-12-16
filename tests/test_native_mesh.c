@@ -76,7 +76,7 @@ static void test_compiled_materials(void) {
     };
     n64psp_mesh_packet input = { .actions=actions, .action_count=8, .span_count=1, .valid=1 };
     n64psp_mesh_span spans[2];
-    assert(sizeof(n64psp_mesh_material)==24 && sizeof(n64psp_mesh_span)==32);
+    assert(sizeof(n64psp_mesh_material)==28 && sizeof(n64psp_mesh_span)==36);
     assert(n64psp_mesh_compile_spans(&input,spans,2)==2);
     assert(spans[0].first==6 && spans[0].count==9 && spans[0].vertex_first==3 && spans[0].vertex_count==4);
     assert(spans[0].material.image==123 && spans[0].material.format==3 && spans[0].material.size==1);
@@ -97,8 +97,32 @@ static void test_compiled_materials(void) {
     assert(!n64psp_mesh_compile_spans(&input,spans,2));
 }
 
+static void test_ordered_palette(void) {
+    n64psp_mesh_command words[] = {
+        { 0xfd100000, 32 }, { 0xf0000000, 0x073fc000 }, { 0xba000e02, 0x8000 },
+        { 0xfd480000, 64 }, { 0x04000c00, 1 }, { 0xbf000000, 0x00000204 },
+        { 0xba000e02, 0 }, { 0xb8000000, 0 }
+    };
+    n64psp_mesh_span spans[2];
+    assert(build(words, 8));
+    assert(n64psp_mesh_packet_pack(&packet, packed, sizeof(packed), &mesh));
+    assert(n64psp_mesh_compile_spans(&packet, spans, 2) == 2);
+    assert(spans[0].material.flags == (N64PSP_MESH_IMAGE | N64PSP_MESH_LOAD_PALETTE | N64PSP_MESH_TEXTURE_LUT));
+    assert(spans[0].material.palette_image == 32 && spans[0].material.image == 64);
+    assert(spans[0].material.format == 2 && spans[0].material.size == 1 && spans[0].material.texture_lut == 2);
+    assert(spans[1].material.flags == N64PSP_MESH_TEXTURE_LUT && spans[1].material.texture_lut == 0 && !spans[1].count);
+
+    words[0].w0 = 0xfd480000;
+    assert(build(words, 8));
+    assert(n64psp_mesh_packet_pack(&packet, packed, sizeof(packed), &mesh));
+    assert(!n64psp_mesh_compile_spans(&packet, spans, 2));
+    words[2].w1 = 0xc000;
+    assert(!build(words, 8));
+}
+
 int main(void) {
     test_compiled_materials();
+    test_ordered_palette();
     test_continuations();
     n64psp_mesh_command words[] = {
         { 0x04000c00, 1 }, { 0xbf000000, 0x00000204 },

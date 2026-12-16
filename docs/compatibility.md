@@ -33,7 +33,11 @@ and decoded material deltas with a final zero-count exit record. Allocate
 `span_count + 1` records. Image, tile and size flags identify written fields;
 format and size follow the last image or tile writer. A mirror-change flag
 preserves invalidation when intermediate tile changes return to the initial
-mirror state. The caller owns live texture resolution, backend qualification,
+mirror state. Fast3D RGBA16 LUT enable and disable produce a LUT delta.
+A TLUT load takes its palette address from a local RGBA16 image in the same
+material run, independently of the final image for the draw. The exit record
+can restore LUT mode while retaining the palette address. The caller owns
+palette extent and texel index validation, live texture resolution, backend qualification,
 state invalidation and output-slot contracts. Geometry storage is unchanged.
 
 `n64psp/display.h` provides backend-neutral framebuffer, viewport, display-aspect, pixel-aspect and logical-canvas policy. It describes 320x240, near-4:3 362x272 and full 480x272 PSP LCD modes plus 720x480 4:3 and anamorphic 16:9 TV layouts. TV scanout is not implemented.

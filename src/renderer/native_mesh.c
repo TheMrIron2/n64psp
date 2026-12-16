@@ -1,6 +1,9 @@
 #include <n64psp/native_mesh.h>
 #include <string.h>
 
+#define F3D_SET_TEXTURE_LUT 0xba000e02U
+#define F3D_LOAD_TLUT 0xf0000000U
+
 static n64psp_mesh_action* mesh_action(n64psp_mesh* mesh, unsigned kind) {
     n64psp_mesh_action* action;
     if (mesh->action_count == N64PSP_MESH_ACTION_LIMIT) return NULL;
@@ -71,7 +74,9 @@ int n64psp_mesh_build(n64psp_mesh* mesh, const n64psp_mesh_command* commands, si
             if (!mesh_triangle(mesh, w1)) return 0;
         } else if (op == 0xb1) {
             if (!mesh_triangle(mesh, w0) || !mesh_triangle(mesh, w1)) return 0;
-        } else if (op == 0xfd || op == 0xf5 || op == 0xf2) {
+        } else if (op == 0xfd || op == 0xf5 || op == 0xf2 ||
+                   (w0 == F3D_SET_TEXTURE_LUT && (w1 == 0 || w1 == 0x8000)) ||
+                   (w0 == F3D_LOAD_TLUT && (w1 & ~0x073fc000U) == 0)) {
             if ((op == 0xf5 || op == 0xf2) && ((w1 >> 24) & 7)) continue;
             action = mesh_action(mesh, N64PSP_MESH_MATERIAL);
             if (!action) return 0;
@@ -257,6 +262,13 @@ size_t n64psp_mesh_compile_spans(const n64psp_mesh_packet* packet,
                 material.uls = (w0 >> 12) & 4095;
                 material.ult = w0 & 4095;
                 material.flags |= N64PSP_MESH_SIZE;
+            } else if (w0 == F3D_SET_TEXTURE_LUT && (w1 == 0 || w1 == 0x8000)) {
+                material.texture_lut = (uint8_t)(w1 >> 14);
+                material.flags |= N64PSP_MESH_TEXTURE_LUT;
+            } else if (w0 == F3D_LOAD_TLUT && (w1 & ~0x073fc000U) == 0) {
+                if (!(material.flags & N64PSP_MESH_IMAGE) || material.format != 0 || material.size != 2) return 0;
+                material.palette_image = material.image;
+                material.flags |= N64PSP_MESH_LOAD_PALETTE;
             } else return 0;
             if (op == 0xfd || op == 0xf5) {
                 material.format = (w0 >> 21) & 7;
