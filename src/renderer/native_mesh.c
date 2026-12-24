@@ -114,12 +114,13 @@ static size_t mesh_align(size_t bytes) {
 }
 
 static int mesh_packet_layout(const n64psp_mesh* mesh, unsigned* vertices, unsigned* actions) {
-    uint8_t seen[N64PSP_MESH_VERTEX_LIMIT] = {0};
-    uint8_t used[N64PSP_MESH_VERTEX_LIMIT] = {0};
-    unsigned i, indices = 0, span = 0;
+    // the last span that used each vertex
+    uint16_t seen[N64PSP_MESH_VERTEX_LIMIT];
+    unsigned i, indices = 0, span = 0, spans = 0;
     *vertices = *actions = 0;
     if (!mesh || !mesh->valid || !mesh->index_count || mesh->vertex_count > N64PSP_MESH_VERTEX_LIMIT ||
         mesh->index_count > N64PSP_MESH_INDEX_LIMIT || mesh->action_count > N64PSP_MESH_ACTION_LIMIT) return 0;
+    memset(seen, 0, mesh->vertex_count * sizeof(seen[0]));
     for (i = 0; i < mesh->action_count; i++) {
         const n64psp_mesh_action* action = &mesh->actions[i];
         if (action->kind == N64PSP_MESH_MATERIAL) {
@@ -131,14 +132,12 @@ static int mesh_packet_layout(const n64psp_mesh* mesh, unsigned* vertices, unsig
                 action->first + action->count > mesh->index_count) return 0;
             if (!span) {
                 (*actions)++;
-                memset(seen, 0, sizeof(seen));
-                span = 1;
+                span = ++spans;
             }
             for (j = 0; j < action->count; j++) {
                 unsigned version = mesh->indices[action->first + j];
                 if (version >= mesh->vertex_count) return 0;
-                if (!seen[version]) { (*vertices)++; seen[version] = 1; }
-                used[version] = 1;
+                if (seen[version] != span) { (*vertices)++; seen[version] = (uint16_t) span; }
             }
             indices += action->count;
         } else if (action->kind != N64PSP_MESH_LOAD) return 0;
@@ -148,37 +147,49 @@ static int mesh_packet_layout(const n64psp_mesh* mesh, unsigned* vertices, unsig
         unsigned version = mesh->final_slots[i];
         if (version == N64PSP_MESH_EMPTY) continue;
         if (version >= mesh->vertex_count) return 0;
-        if (!used[version]) { (*vertices)++; used[version] = 1; }
+        if (!seen[version]) { (*vertices)++; seen[version] = 1; }
     }
     return 1;
 }
 
+int n64psp_mesh_packet_plan_make(n64psp_mesh_packet_plan* plan, const n64psp_mesh* mesh) {
+    if (!plan) return 0;
+    plan->bytes = 0;
+    if (!mesh_packet_layout(mesh, &plan->vertices, &plan->actions)) return 0;
+    plan->bytes = mesh_align(plan->vertices * sizeof(n64psp_mesh_vertex)) +
+                  mesh_align(mesh->index_count * sizeof(uint16_t)) + plan->actions * sizeof(n64psp_mesh_action);
+    return 1;
+}
+
 size_t n64psp_mesh_packet_bytes(const n64psp_mesh* mesh) {
-    unsigned vertices, actions;
-    if (!mesh_packet_layout(mesh, &vertices, &actions)) return 0;
-    return mesh_align(vertices * sizeof(n64psp_mesh_vertex)) +
-           mesh_align(mesh->index_count * sizeof(uint16_t)) + actions * sizeof(n64psp_mesh_action);
+    n64psp_mesh_packet_plan plan;
+    return n64psp_mesh_packet_plan_make(&plan, mesh) ? plan.bytes : 0;
 }
 
 int n64psp_mesh_packet_pack(n64psp_mesh_packet* packet, void* storage, size_t bytes, const n64psp_mesh* mesh) {
-    uint16_t local[N64PSP_MESH_VERTEX_LIMIT], copies[N64PSP_MESH_VERTEX_LIMIT];
-    unsigned i, vertices, actions;
-    size_t required;
+    n64psp_mesh_packet_plan plan;
+    if (!packet) return 0;
+    packet->valid = 0;
+    return n64psp_mesh_packet_plan_make(&plan, mesh) &&
+           n64psp_mesh_packet_pack_planned(packet, storage, bytes, mesh, &plan);
+}
+
+int n64psp_mesh_packet_pack_planned(n64psp_mesh_packet* packet, void* storage, size_t bytes,
+                                    const n64psp_mesh* mesh, const n64psp_mesh_packet_plan* plan) {
+    // the newest packed copy of each vertex
+    uint16_t copies[N64PSP_MESH_VERTEX_LIMIT];
+    unsigned i;
     uint8_t* cursor = storage;
     if (!packet) return 0;
     packet->valid = 0;
-    if (!mesh_packet_layout(mesh, &vertices, &actions)) return 0;
-    required = mesh_align(vertices * sizeof(n64psp_mesh_vertex)) +
-               mesh_align(mesh->index_count * sizeof(uint16_t)) + actions * sizeof(n64psp_mesh_action);
-    if (!storage || ((uintptr_t) storage & 15) || bytes < required) return 0;
-    memset(local, 255, sizeof(local));
-    memset(copies, 255, sizeof(copies));
+    if (!mesh || !plan || !plan->bytes || !storage || ((uintptr_t) storage & 15) || bytes < plan->bytes) return 0;
+    memset(copies, 255, mesh->vertex_count * sizeof(copies[0]));
     packet->vertex_count = packet->stream_count = packet->action_count = packet->span_count = 0;
     packet->loaded_count = mesh->vertex_count;
     packet->index_count = mesh->index_count;
     packet->command_count = mesh->command_count;
     packet->vertices = (n64psp_mesh_vertex*) cursor;
-    cursor += mesh_align(vertices * sizeof(n64psp_mesh_vertex));
+    cursor += mesh_align(plan->vertices * sizeof(n64psp_mesh_vertex));
     packet->indices = (uint16_t*) cursor;
     cursor += mesh_align(mesh->index_count * sizeof(uint16_t));
     packet->actions = (n64psp_mesh_action*) cursor;
@@ -201,17 +212,17 @@ int n64psp_mesh_packet_pack(n64psp_mesh_packet* packet, void* storage, size_t by
             action->w1 = 0;
             action->reserved = packet->stream_count;
             packet->span_count++;
-            memset(local, 255, sizeof(local));
         }
         for (j = 0; j < input->count; j++) {
             unsigned version = mesh->indices[input->first + j];
-            if (local[version] == N64PSP_MESH_EMPTY) {
-                local[version] = (uint16_t) action->w1++;
+            // copies made before this span started belong to another one
+            if (copies[version] == N64PSP_MESH_EMPTY || copies[version] < action->w0) {
+                action->w1++;
                 copies[version] = packet->vertex_count;
                 packet->vertices[packet->vertex_count++] = mesh->vertices[version];
                 packet->stream_count++;
             }
-            packet->indices[input->first + j] = local[version];
+            packet->indices[input->first + j] = (uint16_t) (copies[version] - action->w0);
         }
         action->count = (uint16_t) (action->count + input->count);
     }
@@ -225,7 +236,7 @@ int n64psp_mesh_packet_pack(n64psp_mesh_packet* packet, void* storage, size_t by
         }
         packet->final_slots[i] = copies[version];
     }
-    if (packet->vertex_count != vertices || packet->action_count != actions) return 0;
+    if (packet->vertex_count != plan->vertices || packet->action_count != plan->actions) return 0;
     packet->valid = 1;
     return 1;
 }

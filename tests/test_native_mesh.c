@@ -145,6 +145,26 @@ int main(void) {
     assert(!n64psp_mesh_packet_pack(NULL, packed, sizeof(packed), &mesh));
     assert(!n64psp_mesh_packet_bytes(NULL));
     {
+        n64psp_mesh_packet_plan plan;
+        assert(n64psp_mesh_packet_plan_make(&plan, &mesh) && plan.bytes == 128 && plan.vertices == 6 && plan.actions == 1);
+        assert(n64psp_mesh_packet_pack_planned(&packet, packed, 128, &mesh, &plan) && packet.stream_count == 6);
+        assert(!n64psp_mesh_packet_pack_planned(&packet, packed, 127, &mesh, &plan) && !packet.valid);
+        assert(!n64psp_mesh_packet_plan_make(&plan, NULL) && !plan.bytes);
+        assert(!n64psp_mesh_packet_pack_planned(&packet, packed, 128, &mesh, &plan));
+    }
+    {
+        // a vertex used again after a material gets a fresh copy
+        n64psp_mesh_command again[] = {
+            { 0x04001000, 1 }, { 0xbf000000, 0x00000204 }, { 0xfd100000, 2 },
+            { 0xbf000000, 0x00000206 }, { 0xb8000000, 0 }
+        };
+        assert(build(again, 5));
+        assert(n64psp_mesh_packet_pack(&packet, packed, sizeof(packed), &mesh));
+        assert(packet.stream_count == 6 && packet.vertex_count == 6 && packet.indices[5] == 2);
+        assert(packet.final_slots[0] == 3 && packet.final_slots[2] == 2 && packet.final_slots[3] == 5);
+        assert(build(words, 5));
+    }
+    {
         n64psp_mesh_command sparse[] = {
             { 0x04000c00, 1 }, { 0xbf000000, 0x00000204 },
             { 0x04000c00, 1 }, { 0x04000c00, 1 },

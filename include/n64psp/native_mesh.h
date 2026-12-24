@@ -49,8 +49,14 @@ int n64psp_mesh_build(n64psp_mesh* mesh, const n64psp_mesh_command* commands, si
                      int commands_immutable, n64psp_mesh_resolve resolve, void* user);
 size_t n64psp_mesh_used_bytes(const n64psp_mesh* mesh);
 size_t n64psp_mesh_packet_bytes(const n64psp_mesh* mesh);
+// A plan holds the size of a packet so that it is only worked out once
+typedef struct { size_t bytes; unsigned vertices, actions; } n64psp_mesh_packet_plan;
+int n64psp_mesh_packet_plan_make(n64psp_mesh_packet_plan* plan, const n64psp_mesh* mesh);
 // Storage must be aligned to 16 bytes and remain live while the packet is used
 int n64psp_mesh_packet_pack(n64psp_mesh_packet* packet, void* storage, size_t bytes, const n64psp_mesh* mesh);
+// The plan must come from the same mesh
+int n64psp_mesh_packet_pack_planned(n64psp_mesh_packet* packet, void* storage, size_t bytes,
+                                    const n64psp_mesh* mesh, const n64psp_mesh_packet_plan* plan);
 
 enum {
     N64PSP_MESH_IMAGE = 1, N64PSP_MESH_TILE = 2, N64PSP_MESH_SIZE = 4,
