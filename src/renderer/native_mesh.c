@@ -3,6 +3,14 @@
 
 #define F3D_SET_TEXTURE_LUT 0xba000e02U
 #define F3D_LOAD_TLUT 0xf0000000U
+#define F3D_TEXTURE_ON 0xbb000001U
+#define F3D_CLEAR_GEOMETRY 0xb6000000U
+#define F3D_SET_GEOMETRY 0xb7000000U
+#define F3D_TEXGEN_SHIFT 18
+
+static int mesh_texgen(uint32_t w0, uint32_t w1) {
+    return (w0 == F3D_SET_GEOMETRY || w0 == F3D_CLEAR_GEOMETRY) && w1 && !(w1 & ~(3U << F3D_TEXGEN_SHIFT));
+}
 
 static n64psp_mesh_action* mesh_action(n64psp_mesh* mesh, unsigned kind) {
     n64psp_mesh_action* action;
@@ -74,7 +82,7 @@ int n64psp_mesh_build(n64psp_mesh* mesh, const n64psp_mesh_command* commands, si
             if (!mesh_triangle(mesh, w1)) return 0;
         } else if (op == 0xb1) {
             if (!mesh_triangle(mesh, w0) || !mesh_triangle(mesh, w1)) return 0;
-        } else if (op == 0xfd || op == 0xf5 || op == 0xf2 ||
+        } else if (op == 0xfd || op == 0xf5 || op == 0xf2 || w0 == F3D_TEXTURE_ON || mesh_texgen(w0, w1) ||
                    (w0 == F3D_SET_TEXTURE_LUT && (w1 == 0 || w1 == 0x8000)) ||
                    (w0 == F3D_LOAD_TLUT && (w1 & ~0x073fc000U) == 0)) {
             if ((op == 0xf5 || op == 0xf2) && ((w1 >> 24) & 7)) continue;
@@ -226,6 +234,7 @@ size_t n64psp_mesh_compile_spans(const n64psp_mesh_packet* packet,
                                n64psp_mesh_span* spans, size_t capacity) {
     size_t i, count = 0;
     n64psp_mesh_material material = {0};
+    unsigned texgen = 0;
     if (!packet || !packet->valid || !spans || capacity < (size_t) packet->span_count + 1) return 0;
     for (i = 0; i < packet->action_count; i++) {
         const n64psp_mesh_action* action = &packet->actions[i];
@@ -269,6 +278,15 @@ size_t n64psp_mesh_compile_spans(const n64psp_mesh_packet* packet,
                 if (!(material.flags & N64PSP_MESH_IMAGE) || material.format != 0 || material.size != 2) return 0;
                 material.palette_image = material.image;
                 material.flags |= N64PSP_MESH_LOAD_PALETTE;
+            } else if (w0 == F3D_TEXTURE_ON) {
+                material.scale_s = (uint16_t) (w1 >> 16);
+                material.scale_t = (uint16_t) w1;
+                material.flags |= N64PSP_MESH_TEXTURE_SCALE;
+            } else if (mesh_texgen(w0, w1)) {
+                unsigned bits = w1 >> F3D_TEXGEN_SHIFT;
+                texgen = w0 == F3D_SET_GEOMETRY ? texgen | bits : texgen & ~bits;
+                material.texgen = (uint8_t) texgen;
+                material.flags |= N64PSP_MESH_TEXGEN;
             } else return 0;
             if (op == 0xfd || op == 0xf5) {
                 material.format = (w0 >> 21) & 7;

@@ -54,12 +54,15 @@ int n64psp_mesh_packet_pack(n64psp_mesh_packet* packet, void* storage, size_t by
 
 enum {
     N64PSP_MESH_IMAGE = 1, N64PSP_MESH_TILE = 2, N64PSP_MESH_SIZE = 4,
-    N64PSP_MESH_MIRROR_CHANGED = 8, N64PSP_MESH_LOAD_PALETTE = 16, N64PSP_MESH_TEXTURE_LUT = 32
+    N64PSP_MESH_MIRROR_CHANGED = 8, N64PSP_MESH_LOAD_PALETTE = 16, N64PSP_MESH_TEXTURE_LUT = 32,
+    N64PSP_MESH_TEXTURE_SCALE = 64, N64PSP_MESH_TEXGEN = 128
 };
+// Generated coordinates are off when a mesh starts
+enum { N64PSP_MESH_TEXGEN_ON = 1, N64PSP_MESH_TEXGEN_LINEAR = 2 };
 typedef struct {
     uint32_t image, palette_image;
-    uint16_t width, height, uls, ult;
-    uint8_t format, size, palette, cms, cmt, mask_s, mask_t, shift_s, shift_t, flags, texture_lut;
+    uint16_t width, height, uls, ult, scale_s, scale_t;
+    uint8_t format, size, palette, cms, cmt, mask_s, mask_t, shift_s, shift_t, flags, texture_lut, texgen;
 } n64psp_mesh_material;
 typedef struct {
     n64psp_mesh_material material;
